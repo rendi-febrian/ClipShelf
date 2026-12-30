@@ -17,6 +17,7 @@ struct ClipboardPanel: View {
     }
     private var surface: Color { dark ? Color(white: 0.16) : .white }
 
+    @State private var showLinks = false
     @State private var searchText = ""
     @FocusState private var searchFocused: Bool
     @AppStorage("clipshelf.shareRetention") private var shareRetentionRawValue = ShareRetention.sevenDays.rawValue
@@ -32,10 +33,19 @@ struct ClipboardPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            searchField
+            if showLinks {
+                HStack {
+                    Text("Link saya").font(.headline)
+                    Spacer()
+                    Button("Kembali ke riwayat") { showLinks = false }
+                        .buttonStyle(.plain).foregroundStyle(blue)
+                }.frame(height: 34)
+            } else {
+                searchField
+            }
             Divider().padding(.vertical, 10)
             shareBanner
-            if let notice = store.notice {
+            if !showLinks, let notice = store.notice {
                 Text(notice)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -45,7 +55,23 @@ struct ClipboardPanel: View {
                     .padding(.bottom, 8)
             }
 
-            if visibleItems.isEmpty {
+            if showLinks {
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        if share.links.isEmpty { Text("Belum ada link tersimpan.").foregroundStyle(.secondary) }
+                        ForEach(share.links) { link in
+                            VStack(alignment: .leading, spacing: 7) {
+                                Text(verbatim: link.url.absoluteString)
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .lineLimit(1).truncationMode(.middle)
+                                Text("Dibuat " + link.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                linkActions(link)
+                            }.padding(10).background(surface, in: RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                }
+            } else if visibleItems.isEmpty {
                 emptyState
             } else {
                 ScrollView {
@@ -84,22 +110,49 @@ struct ClipboardPanel: View {
                 Button("Buat & salin link", action: share.confirm)
                     .buttonStyle(PanelButtonStyle(fill: blue, foreground: paper, border: blue))
             }
-        case let .ready(url, retention, copied):
+        case let .ready(link, copied):
             shareCard(copied ? "Link sudah disalin" : "Link siap disalin",
                       icon: copied ? "checkmark.circle.fill" : "link",
-                      message: copied ? retention.successDescription : "Clipboard sudah berubah atau tidak bisa ditulis. Salin link secara manual.",
-                      url: url) {
+                      message: copied ? link.duration : "Clipboard sudah berubah atau tidak bisa ditulis. Salin link secara manual.",
+                      url: link.url) {
                 Button("Tutup", action: share.dismiss)
-                Button(action: share.copyLink) {
+                Button(action: { share.copyLink(link) }) {
                     Label(copied ? "Salin lagi" : "Salin link", systemImage: "doc.on.doc")
                 }
                 .buttonStyle(PanelButtonStyle(fill: blue, foreground: paper, border: blue))
             }
+        case .checking, .stopping:
+            ProgressView().controlSize(.small).padding(.bottom, 8)
+        case .detail(let link):
+            shareCard(link.duration, icon: "clock",
+                      message: link.token == nil ? "Link lama atau dari perangkat lain. Mac ini tidak punya kunci untuk menghentikannya." : "Siapa pun dengan link ini bisa membuka konten selama aktif.",
+                      url: link.url) {
+                Button("Tutup", action: share.dismiss)
+                if link.token != nil && link.active {
+                    Button("Stop share", action: share.askToStop)
+                        .buttonStyle(stopStyle)
+                }
+            }
+        case .confirmStop(let link):
+            shareCard("Hentikan berbagi?", icon: "hand.raised.fill",
+                      message: "Link ini akan berhenti untuk semua orang. Salinan yang sudah disimpan penerima tetap ada.",
+                      url: link.url) {
+                Button("Batal") { share.detail(link) }
+                Button("Ya, hentikan", action: share.stop).buttonStyle(stopStyle)
+            }
+        case .stopped:
+            shareCard("Berbagi dihentikan", icon: "checkmark.circle.fill", message: "Link publik sudah tidak bisa dibuka.") {
+                Button("Tutup", action: share.dismiss)
+            }
         case .failed(let message):
-            shareCard("Gagal membuat link", icon: "exclamationmark.circle", message: message) {
+            shareCard("Periksa link", icon: "exclamationmark.circle", message: message) {
                 Button("Tutup", action: share.dismiss)
             }
         }
+    }
+
+    private var stopStyle: PanelButtonStyle {
+        PanelButtonStyle(fill: Color(red: 0.74, green: 0.13, blue: 0.17), foreground: .white, border: .clear)
     }
 
     private var secondaryButton: PanelButtonStyle {
@@ -154,7 +207,20 @@ struct ClipboardPanel: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Button {
+                share.dismiss()
+                showLinks.toggle()
+            } label: {
+                Label(showLinks ? "Riwayat" : "Link saya", systemImage: showLinks ? "clock" : "link")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(blue)
+                    .frame(height: 30)
+            }
+            .buttonStyle(.plain)
+            .help("Kelola link yang dibuat di Mac ini")
             Text(shortcutManager.shortcut.displayValue)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(blue)
                 .padding(.horizontal, 9)
@@ -209,75 +275,100 @@ struct ClipboardPanel: View {
         .padding(.top, 60)
     }
 
-    private func itemRow(_ item: ClipboardItem) -> some View {
-        HStack(spacing: 8) {
-            Button {
-                share.dismiss()
-                onSelect(item)
-            } label: {
-                HStack(alignment: .top, spacing: 10) {
-                    if let imageData = item.imageData, let image = NSImage(data: imageData) {
-                        Image(nsImage: image)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .frame(width: 48, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                    } else {
-                        Image(systemName: "text.alignleft")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(blue)
-                            .frame(width: 28, height: 28)
-                            .background(blue.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(item.preview)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.primary)
-                            .lineLimit(item.isImage ? 1 : 3)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        HStack(spacing: 5) {
-                            Text(item.sourceApp)
-                            Text("·")
-                            Text(item.copiedAt.formatted(date: .omitted, time: .shortened))
-                            if item.isImage {
-                                Text("· Gambar")
-                            }
-                        }
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                    }
-                    Image(systemName: "return")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.tertiary)
-                        .padding(.top, 3)
-                }
-                .contentShape(Rectangle())
+    private func linkActions(_ link: SharedLink) -> some View {
+        TimelineView(.periodic(from: .now, by: 15)) { _ in
+            HStack(spacing: 8) {
+                Button { share.copyLink(link) } label: {
+                    Label(link.active ? "Salin link" : "Kedaluwarsa", systemImage: "link")
+                }.disabled(!link.active)
+                Button { share.detail(link) } label: { Label("Detail", systemImage: "info.circle") }
             }
-            .buttonStyle(.plain)
-            .help("Pilih dan tempel item ini")
+            .buttonStyle(secondaryButton)
+            .disabled(share.busy)
+        }
+    }
 
-            if item.text != nil || item.imageData != nil {
+    private func itemRow(_ item: ClipboardItem) -> some View {
+        let link = share.link(for: item)
+        let isURL = SharedLink.publicID(item.text) != nil
+        return VStack(spacing: 9) {
+            HStack(spacing: 8) {
                 Button {
-                    share.request(item, retention: shareRetention)
+                    share.dismiss()
+                    onSelect(item)
                 } label: {
-                    if share.uploadingID == item.id {
-                        ProgressView()
-                            .controlSize(.small)
-                            .frame(width: 30, height: 30)
-                    } else {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(blue)
-                            .frame(width: 30, height: 30)
-                            .background(blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+                    HStack(alignment: .top, spacing: 10) {
+                        if let imageData = item.imageData, let image = NSImage(data: imageData) {
+                            Image(nsImage: image)
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                                .frame(width: 48, height: 48)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                        } else {
+                            Image(systemName: "text.alignleft")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(blue)
+                                .frame(width: 28, height: 28)
+                                .background(blue.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(item.preview)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.primary)
+                                .lineLimit(item.isImage ? 1 : 3)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            HStack(spacing: 5) {
+                                Text(item.sourceApp)
+                                Text("·")
+                                Text(item.copiedAt.formatted(date: .omitted, time: .shortened))
+                                if item.isImage {
+                                    Text("· Gambar")
+                                }
+                            }
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                        }
+                        Image(systemName: "return")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 3)
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(share.uploadingID != nil)
-                .help(item.isImage ? "Bagikan gambar sebagai link" : "Bagikan teks sebagai link")
-                .accessibilityLabel(item.isImage ? "Bagikan gambar sebagai link" : "Bagikan teks sebagai link")
+                .help("Pilih dan tempel item ini")
+
+                if !isURL && link?.active != true {
+                    Button {
+                        share.request(item, retention: shareRetention)
+                    } label: {
+                        if share.uploadingID == item.id {
+                            ProgressView()
+                                .controlSize(.small)
+                                .frame(width: 30, height: 30)
+                        } else {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(blue)
+                                .frame(width: 30, height: 30)
+                                .background(blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(share.busy)
+                    .help(item.isImage ? "Bagikan gambar sebagai link" : "Bagikan teks sebagai link")
+                    .accessibilityLabel(item.isImage ? "Bagikan gambar sebagai link" : "Bagikan teks sebagai link")
+                }
+            }
+            if let link {
+                linkActions(link)
+            } else if isURL {
+                HStack(spacing: 8) {
+                    Button("Salin link") { share.lookup(item, copyAfter: true) }
+                    Button("Detail") { share.lookup(item, copyAfter: false) }
+                }.buttonStyle(secondaryButton).disabled(share.busy)
             }
         }
         .padding(10)
@@ -311,7 +402,7 @@ struct ClipboardPanel: View {
                 Label("Hapus", systemImage: "trash")
             }
             .frame(width: 83)
-            .disabled(store.items.isEmpty)
+            .disabled(store.items.isEmpty || showLinks)
             .help("Hapus seluruh riwayat")
 
             Button {

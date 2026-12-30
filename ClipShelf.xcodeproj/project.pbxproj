@@ -14,6 +14,7 @@
 		5A57CA76DEE04C29A878DE1B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 52F6E78CD465B537AA7654CD /* Assets.xcassets */; };
 		8ED5AC27C15B47AE877CB385 /* ClipShelfApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BDFD5ACDB6D6861BB00245C /* ClipShelfApp.swift */; };
 		9A3F02DE470D83CB72813653 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C75ACAA83B8124C1C1536A4A /* SettingsView.swift */; };
+		9D230D7B6DF8EFC685CCCC30 /* ShareLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E3CC632F62D36A0B8FB04D5 /* ShareLibrary.swift */; };
 		B67C8E89A6628317C4F88E36 /* ClipboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE51224D654158A8AC5D4A7B /* ClipboardStore.swift */; };
 		C997A028AB96AA1B20E61012 /* ShareClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89024A014D731517BEE8748B /* ShareClient.swift */; };
 		F2B10905B6A7038797D4087D /* GlobalShortcutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6207F5D47D1EC9B9A6E948EB /* GlobalShortcutManager.swift */; };
@@ -27,6 +28,7 @@
 		6207F5D47D1EC9B9A6E948EB /* GlobalShortcutManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalShortcutManager.swift; sourceTree = "<group>"; };
 		628207795FB5B5C9EB7CA3CF /* ShortcutRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRecorder.swift; sourceTree = "<group>"; };
 		6448BE6D5317ECFF35A318F9 /* ClipShelf.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClipShelf.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6E3CC632F62D36A0B8FB04D5 /* ShareLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareLibrary.swift; sourceTree = "<group>"; };
 		89024A014D731517BEE8748B /* ShareClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareClient.swift; sourceTree = "<group>"; };
 		C75ACAA83B8124C1C1536A4A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		EE51224D654158A8AC5D4A7B /* ClipboardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardStore.swift; sourceTree = "<group>"; };
@@ -62,6 +64,7 @@
 				C75ACAA83B8124C1C1536A4A /* SettingsView.swift */,
 				89024A014D731517BEE8748B /* ShareClient.swift */,
 				55E3BE67248F8D77DEE34988 /* ShareFlow.swift */,
+				6E3CC632F62D36A0B8FB04D5 /* ShareLibrary.swift */,
 				628207795FB5B5C9EB7CA3CF /* ShortcutRecorder.swift */,
 			);
 			name = ClipShelf;
@@ -143,6 +146,7 @@
 				9A3F02DE470D83CB72813653 /* SettingsView.swift in Sources */,
 				C997A028AB96AA1B20E61012 /* ShareClient.swift in Sources */,
 				23638D7F8D1C5E4ED1449794 /* ShareFlow.swift in Sources */,
+				9D230D7B6DF8EFC685CCCC30 /* ShareLibrary.swift in Sources */,
 				053FF1468710AB5B2102F48D /* ShortcutRecorder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -157,7 +161,7 @@
 				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
@@ -166,7 +170,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.1;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rendifebrian.clipshelf;
 				PRODUCT_NAME = ClipShelf;
 				SDKROOT = macosx;
@@ -181,7 +185,7 @@
 				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
@@ -190,7 +194,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.1;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rendifebrian.clipshelf;
 				PRODUCT_NAME = ClipShelf;
 				SDKROOT = macosx;
