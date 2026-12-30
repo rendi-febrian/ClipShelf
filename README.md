@@ -13,8 +13,14 @@ Clipboard history for macOS. The app lives in the menu bar and opens with **⌘�
 - Skips clipboard changes made while common password-manager apps are frontmost.
 - Share a text entry or image as a link after confirming the upload; choose 1, 7, or 30 days, or keep it active indefinitely.
 
-Clipboard history is stored locally as a JSON file without additional app-level encryption and is not synced. When you explicitly create a share, the selected text or image is uploaded to [ClipShelf Share](https://clip.akali.id/). Anyone with the link can view it until it expires. Do not share passwords or other sensitive content.
-macOS may ask for permission to read clipboard contents and to send the paste keystroke. If auto-paste permission is declined, the selected item is still copied; press **⌘V** yourself.
+## Privacy and telemetry
+
+ClipShelf does not send usage analytics, crash reports or clipboard history to the developer. Sharing is optional. macOS diagnostic reporting is controlled separately by your system settings.
+
+- **On your Mac.** [ClipboardStore](Sources/ClipShelf/ClipboardStore.swift) keeps up to 80 text or image entries, timestamps and source app names in `~/Library/Application Support/ClipShelf/history.json`. The file has no additional app-level encryption. Pause capture before copying secrets. The password manager exclusion list covers only some apps. Clearing local history does not revoke uploaded links.
+- **When you share.** After confirmation, [ShareClient](Sources/ClipShelf/ShareClient.swift) sends the selected text or PNG and its expiration setting to `https://clip.akali.id`. The server stores the content and can read it. HTTPS protects it in transit. The service uses the source IP for rate limiting. Infrastructure logs may record request metadata.
+- **Who can read it.** Anyone with the link can read the content without signing in. Choose 1, 7 or 30 days, or no expiry. Expiration stops access through the link. Recipients may keep copies and backups may persist. Never share passwords, tokens or sensitive images.
+- **Permissions.** macOS may request clipboard access and permission to send the paste shortcut. If auto-paste is unavailable, press **⌘V** after copying. [ShareFlow](Sources/ClipShelf/ShareFlow.swift) copies a completed link only if the clipboard has not changed since confirmation.
 
 ## Install
 
