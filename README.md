@@ -13,14 +13,14 @@ Clipboard history for macOS. The app lives in the menu bar and opens with **⌘�
 - Skips clipboard changes made while common password-manager apps are frontmost.
 - Share a text entry or image as a link after confirming the upload; choose 1, 7, or 30 days, or keep it active indefinitely.
 
-Clipboard history is stored locally as a JSON file without additional app-level encryption and is not synced. When you explicitly create a share, the selected text or image is uploaded to ClipShelf Share; anyone with the link can view it until it expires. Do not share passwords or other sensitive content.
+Clipboard history is stored locally as a JSON file without additional app-level encryption and is not synced. When you explicitly create a share, the selected text or image is uploaded to [ClipShelf Share](https://clip.akali.id/). Anyone with the link can view it until it expires. Do not share passwords or other sensitive content.
 macOS may ask for permission to read clipboard contents and to send the paste keystroke. If auto-paste permission is declined, the selected item is still copied; press **⌘V** yourself.
 
 ## Build
 
 Requires Xcode and XcodeGen.
 
-The ready-to-open app is `dist/ClipShelf-1.4.app`; a zipped copy is `dist/ClipShelf-1.4-macOS.zip`.
+The ready-to-open app is `dist/ClipShelf-1.5.app`; a zipped copy is `dist/ClipShelf-1.5-macOS.zip`.
 
 ```sh
 xcodegen generate

@@ -59,7 +59,7 @@ struct SettingsView: View {
                         Text(retention.title).tag(retention.rawValue)
                     }
                 }
-                Text("Pilihan ini berlaku untuk link baru. Link yang sudah dibuat tetap mengikuti masa aktifnya sendiri; Never berarti link tidak kedaluwarsa otomatis.")
+                Text("Pilihan ini hanya berlaku untuk link baru. Pilih Tanpa batas jika link tidak perlu kedaluwarsa.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -121,6 +121,9 @@ struct SettingsView: View {
                 LabeledContent("Versi", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
                 LabeledContent("Riwayat tersimpan", value: "\(store.items.count) item")
                 LabeledContent("Dibuat oleh", value: "Rendi Febrian")
+                Link(destination: ClipShelfShareClient.website) {
+                    Label("ClipShelf Share", systemImage: "link")
+                }
                 Link(destination: URL(string: "https://github.com/rendi-febrian")!) {
                     Label("Profil GitHub", systemImage: "person.crop.circle")
                 }

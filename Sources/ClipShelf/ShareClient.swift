@@ -13,7 +13,7 @@ enum ShareRetention: String, CaseIterable, Identifiable {
         case .oneDay: return "1 hari"
         case .sevenDays: return "7 hari"
         case .thirtyDays: return "30 hari"
-        case .never: return "Never"
+        case .never: return "Tanpa batas"
         }
     }
 
@@ -27,7 +27,9 @@ enum ShareRetention: String, CaseIterable, Identifiable {
 }
 
 enum ClipShelfShareClient {
-    private static let endpoint = URL(string: "https://clipshelf.ild.my.id/api/v1/shares")!
+    static let host = "clip.akali.id"
+    static let website = URL(string: "https://\(host)")!
+    private static let endpoint = website.appending(path: "api/v1/shares")
     private static let maxImageBytes = 4_000_000
 
     static func createLink(for text: String, retention: ShareRetention) async throws -> URL {
@@ -79,7 +81,8 @@ enum ClipShelfShareClient {
 
         guard let share = try? JSONDecoder().decode(CreateShareResponse.self, from: data),
               share.url.scheme == "https",
-              share.url.host == "clipshelf.ild.my.id",
+              share.url.host == host,
+              share.url.port == nil, share.url.user == nil, share.url.password == nil,
               share.url.path.hasPrefix("/clip/share/") else {
             throw ShareError.invalidResponse
         }

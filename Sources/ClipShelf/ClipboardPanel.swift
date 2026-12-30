@@ -6,6 +6,16 @@ struct ClipboardPanel: View {
     @ObservedObject var shortcutManager: GlobalShortcutManager
     let onSelect: (ClipboardItem) -> Void
 
+    @Environment(\.colorScheme) private var scheme
+
+    private var dark: Bool { scheme == .dark }
+    private var ink: Color { dark ? .white : Color(white: 0.09) }
+    private var paper: Color { dark ? Color(white: 0.105) : Color(red: 0.98, green: 0.976, blue: 0.953) }
+    private var blue: Color {
+        dark ? Color(red: 0.60, green: 0.74, blue: 1) : Color(red: 0.145, green: 0.294, blue: 0.98)
+    }
+    private var surface: Color { dark ? Color(white: 0.16) : .white }
+
     @State private var searchText = ""
     @FocusState private var searchFocused: Bool
     @State private var pendingShareItem: ClipboardItem?
@@ -56,7 +66,8 @@ struct ClipboardPanel: View {
         }
         .padding(14)
         .frame(width: 370, height: 510)
-        .background(.regularMaterial)
+        .background(paper)
+        .tint(blue)
         .onAppear { searchFocused = true }
         .confirmationDialog(
             "Bagikan clipboard sebagai link?",
@@ -73,7 +84,7 @@ struct ClipboardPanel: View {
             }
         } message: {
             let contentType = pendingShareItem?.isImage == true ? "Gambar" : "Teks"
-            Text("\(contentType) akan dikirim ke clipshelf.ild.my.id dan bisa dibaca siapa saja yang memiliki link \(shareRetention.confirmationDuration). Jangan bagikan kata sandi atau data sensitif.")
+            Text("\(contentType) akan dikirim ke \(ClipShelfShareClient.host) dan bisa dibaca siapa saja yang memiliki link \(shareRetention.confirmationDuration). Jangan bagikan kata sandi atau data sensitif.")
         }
         .alert(item: $shareAlert) { alert in
             if let url = alert.url {
@@ -98,22 +109,28 @@ struct ClipboardPanel: View {
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: "doc.on.clipboard.fill")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.tint)
+                .font(.system(size: 18, weight: .bold))
+                .frame(width: 34, height: 34)
+                .foregroundStyle(Color(white: 0.09))
+                .background(Color(red: 1, green: 0.855, blue: 0.33), in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black, lineWidth: 1.5))
+                .shadow(color: .black, radius: 0, x: 2, y: 2)
+                .rotationEffect(.degrees(-5))
             VStack(alignment: .leading, spacing: 2) {
-                Text("Clipboard")
-                    .font(.system(size: 16, weight: .semibold))
+                Text("Clip\(Text("Shelf").foregroundColor(blue))").foregroundColor(ink)
+                    .font(.system(size: 21, weight: .heavy))
+                    .tracking(-0.8)
                 Text("Disimpan lokal di Mac ini")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
             Spacer()
             Text(shortcutManager.shortcut.displayValue)
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(blue)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(blue.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
         }
         .padding(.bottom, 12)
     }
@@ -139,8 +156,8 @@ struct ClipboardPanel: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
-        .background(.background.opacity(0.75), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(.quaternary, lineWidth: 1))
+        .background(surface, in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(searchFocused ? blue : ink.opacity(0.55), lineWidth: 1.5))
     }
 
     private var emptyState: some View {
@@ -177,10 +194,10 @@ struct ClipboardPanel: View {
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                     } else {
                         Image(systemName: "text.alignleft")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(blue)
                             .frame(width: 28, height: 28)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                            .background(blue.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -199,7 +216,7 @@ struct ClipboardPanel: View {
                             }
                         }
                         .font(.system(size: 10))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                     }
                     Image(systemName: "return")
                         .font(.system(size: 10, weight: .medium))
@@ -222,9 +239,9 @@ struct ClipboardPanel: View {
                             .frame(width: 18, height: 18)
                     } else {
                         Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 28)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(blue)
+                            .frame(width: 28, height: 28)
                     }
                 }
                 .buttonStyle(.borderless)
@@ -235,8 +252,8 @@ struct ClipboardPanel: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary.opacity(0.75), lineWidth: 1))
+        .background(surface, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(ink.opacity(0.27), lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 10))
     }
 
