@@ -4,6 +4,7 @@ import SwiftUI
 struct ClipboardPanel: View {
     @ObservedObject var store: ClipboardStore
     @ObservedObject var shortcutManager: GlobalShortcutManager
+    @ObservedObject var share: ShareFlow
     let onSelect: (ClipboardItem) -> Void
 
     @Environment(\.colorScheme) private var scheme
@@ -18,10 +19,6 @@ struct ClipboardPanel: View {
 
     @State private var searchText = ""
     @FocusState private var searchFocused: Bool
-    @State private var pendingShareItem: ClipboardItem?
-    @State private var activeShareItemID: UUID?
-    @State private var isShowingShareConfirmation = false
-    @State private var shareAlert: ShareAlert?
     @AppStorage("clipshelf.shareRetention") private var shareRetentionRawValue = ShareRetention.sevenDays.rawValue
 
     private var shareRetention: ShareRetention {
@@ -37,6 +34,7 @@ struct ClipboardPanel: View {
             header
             searchField
             Divider().padding(.vertical, 10)
+            shareBanner
             if let notice = store.notice {
                 Text(notice)
                     .font(.system(size: 11))
@@ -69,41 +67,71 @@ struct ClipboardPanel: View {
         .background(paper)
         .tint(blue)
         .onAppear { searchFocused = true }
-        .confirmationDialog(
-            "Bagikan clipboard sebagai link?",
-            isPresented: $isShowingShareConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Buat link") {
-                guard let item = pendingShareItem else { return }
-                let retention = shareRetention
-                Task { await createShare(for: item, retention: retention) }
+    }
+
+    // Keep all share actions inside the transient panel. A native sheet can
+    // outlive its parent when a click outside dismisses the popover.
+    @ViewBuilder
+    private var shareBanner: some View {
+        switch share.phase {
+        case .idle, .uploading:
+            EmptyView()
+        case let .confirming(item, retention):
+            let kind = item.isImage ? "Gambar" : "Teks"
+            shareCard("Bagikan \(kind.lowercased())?", icon: "square.and.arrow.up",
+                      message: "Siapa pun yang punya link bisa melihat \(kind.lowercased()) di \(ClipShelfShareClient.host) \(retention.confirmationDuration). Jangan bagikan data sensitif.") {
+                Button("Batal", action: share.dismiss)
+                Button("Buat & salin link", action: share.confirm)
+                    .buttonStyle(PanelButtonStyle(fill: blue, foreground: paper, border: blue))
             }
-            Button("Batal", role: .cancel) {
-                pendingShareItem = nil
+        case let .ready(url, retention, copied):
+            shareCard(copied ? "Link sudah disalin" : "Link siap disalin",
+                      icon: copied ? "checkmark.circle.fill" : "link",
+                      message: copied ? retention.successDescription : "Clipboard sudah berubah atau tidak bisa ditulis. Salin link secara manual.",
+                      url: url) {
+                Button("Tutup", action: share.dismiss)
+                Button(action: share.copyLink) {
+                    Label(copied ? "Salin lagi" : "Salin link", systemImage: "doc.on.doc")
+                }
+                .buttonStyle(PanelButtonStyle(fill: blue, foreground: paper, border: blue))
             }
-        } message: {
-            let contentType = pendingShareItem?.isImage == true ? "Gambar" : "Teks"
-            Text("\(contentType) akan dikirim ke \(ClipShelfShareClient.host) dan bisa dibaca siapa saja yang memiliki link \(shareRetention.confirmationDuration). Jangan bagikan kata sandi atau data sensitif.")
+        case .failed(let message):
+            shareCard("Gagal membuat link", icon: "exclamationmark.circle", message: message) {
+                Button("Tutup", action: share.dismiss)
+            }
         }
-        .alert(item: $shareAlert) { alert in
-            if let url = alert.url {
-                return Alert(
-                    title: Text(alert.title),
-                    message: Text(alert.message),
-                    primaryButton: .default(Text("Salin link")) {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(url.absoluteString, forType: .string)
-                    },
-                    secondaryButton: .cancel(Text("Tutup"))
-                )
+    }
+
+    private var secondaryButton: PanelButtonStyle {
+        PanelButtonStyle(fill: surface, foreground: ink, border: ink.opacity(0.2))
+    }
+
+    private func shareCard<Actions: View>(_ title: String, icon: String, message: String,
+                                          url: URL? = nil, @ViewBuilder actions: () -> Actions) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Label(title, systemImage: icon)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(blue)
+            if let url {
+                Text(verbatim: url.absoluteString)
+                    .font(.system(size: 11, design: .monospaced))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(url.absoluteString)
             }
-            return Alert(
-                title: Text(alert.title),
-                message: Text(alert.message),
-                dismissButton: .default(Text("OK"))
-            )
+            Text(message)
+                .font(.system(size: 12))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                actions()
+            }
+            .buttonStyle(secondaryButton)
+            .padding(.top, 2)
         }
+        .padding(11)
+        .background(blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(blue.opacity(0.4)))
+        .padding(.bottom, 10)
     }
 
     private var header: some View {
@@ -114,6 +142,7 @@ struct ClipboardPanel: View {
                 .foregroundStyle(Color(white: 0.09))
                 .background(Color(red: 1, green: 0.855, blue: 0.33), in: RoundedRectangle(cornerRadius: 9))
                 .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black, lineWidth: 1.5))
+                .compositingGroup()
                 .shadow(color: .black, radius: 0, x: 2, y: 2)
                 .rotationEffect(.degrees(-5))
             VStack(alignment: .leading, spacing: 2) {
@@ -183,6 +212,7 @@ struct ClipboardPanel: View {
     private func itemRow(_ item: ClipboardItem) -> some View {
         HStack(spacing: 8) {
             Button {
+                share.dismiss()
                 onSelect(item)
             } label: {
                 HStack(alignment: .top, spacing: 10) {
@@ -230,22 +260,22 @@ struct ClipboardPanel: View {
 
             if item.text != nil || item.imageData != nil {
                 Button {
-                    pendingShareItem = item
-                    isShowingShareConfirmation = true
+                    share.request(item, retention: shareRetention)
                 } label: {
-                    if activeShareItemID == item.id {
+                    if share.uploadingID == item.id {
                         ProgressView()
                             .controlSize(.small)
-                            .frame(width: 18, height: 18)
+                            .frame(width: 30, height: 30)
                     } else {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(blue)
-                            .frame(width: 28, height: 28)
+                            .frame(width: 30, height: 30)
+                            .background(blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
                     }
                 }
-                .buttonStyle(.borderless)
-                .disabled(activeShareItemID != nil)
+                .buttonStyle(.plain)
+                .disabled(share.uploadingID != nil)
                 .help(item.isImage ? "Bagikan gambar sebagai link" : "Bagikan teks sebagai link")
                 .accessibilityLabel(item.isImage ? "Bagikan gambar sebagai link" : "Bagikan teks sebagai link")
             }
@@ -257,78 +287,60 @@ struct ClipboardPanel: View {
         .contentShape(RoundedRectangle(cornerRadius: 10))
     }
 
-    @MainActor
-    private func createShare(for item: ClipboardItem, retention: ShareRetention) async {
-        activeShareItemID = item.id
-        defer {
-            activeShareItemID = nil
-            pendingShareItem = nil
-        }
-
-        do {
-            let url: URL
-            if let text = item.text {
-                url = try await ClipShelfShareClient.createLink(for: text, retention: retention)
-            } else if let imageData = item.imageData {
-                url = try await ClipShelfShareClient.createLink(for: imageData, retention: retention)
-            } else {
-                return
-            }
-            shareAlert = ShareAlert(
-                title: "Link berhasil dibuat",
-                message: "\(url.absoluteString)\n\n\(retention.successDescription)",
-                url: url
-            )
-        } catch {
-            shareAlert = ShareAlert(
-                title: "Gagal membuat link",
-                message: (error as? LocalizedError)?.errorDescription ?? "Terjadi kesalahan. Coba lagi nanti."
-            )
-        }
-    }
-
-    private struct ShareAlert: Identifiable {
-        let id = UUID()
-        let title: String
-        let message: String
-        var url: URL?
-    }
-
     private var footer: some View {
-        HStack(spacing: 8) {
-            Button {
-                store.togglePause()
-            } label: {
+        HStack(spacing: 6) {
+            Button(action: store.togglePause) {
                 Label(store.isPaused ? "Lanjutkan" : "Jeda", systemImage: store.isPaused ? "play.fill" : "pause.fill")
             }
-            .buttonStyle(.borderless)
-            .font(.system(size: 11))
-
-            Spacer()
+            .frame(width: 101)
 
             SettingsLink {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .medium))
             }
-            .buttonStyle(.plain)
+            .frame(width: 34)
             .help("Pengaturan")
+            .accessibilityLabel("Pengaturan")
 
-            Button("Hapus") {
+            Spacer(minLength: 0)
+
+            Button {
+                share.dismiss()
                 store.clearHistory()
+            } label: {
+                Label("Hapus", systemImage: "trash")
             }
-            .buttonStyle(.borderless)
-            .font(.system(size: 11))
+            .frame(width: 83)
             .disabled(store.items.isEmpty)
+            .help("Hapus seluruh riwayat")
 
-            Button("Keluar") {
+            Button {
                 NSApp.terminate(nil)
+            } label: {
+                Label("Keluar", systemImage: "power")
             }
-            .buttonStyle(.borderless)
-            .font(.system(size: 11))
+            .frame(width: 83)
             .help("Keluar dari ClipShelf")
         }
-        .foregroundStyle(.secondary)
+        .buttonStyle(secondaryButton)
     }
 }
 
+private struct PanelButtonStyle: ButtonStyle {
+    let fill: Color
+    let foreground: Color
+    let border: Color
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .semibold))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .foregroundStyle(foreground)
+            .background(fill, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(border))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+    }
+}

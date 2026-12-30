@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
+    private let share = ShareFlow()
     let shortcutManager = GlobalShortcutManager()
     private var lastExternalApplication: NSRunningApplication?
     private var targetApplication: NSRunningApplication?
@@ -34,11 +35,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.action = #selector(togglePopover)
         }
 
+        popover.delegate = share
         popover.behavior = .transient
         popover.animates = true
         popover.contentSize = NSSize(width: 370, height: 510)
         popover.contentViewController = NSHostingController(
-            rootView: ClipboardPanel(store: store, shortcutManager: shortcutManager, onSelect: { [weak self] item in
+            rootView: ClipboardPanel(store: store, shortcutManager: shortcutManager, share: share, onSelect: { [weak self] item in
                 self?.select(item)
             })
         )

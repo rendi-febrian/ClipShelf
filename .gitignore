@@ -7,3 +7,5 @@ xcuserdata/
 *.xcuserstate
 .DS_Store
 
+dist/*.dmg
+dist/*.dmg.sha256
